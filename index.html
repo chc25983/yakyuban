@@ -326,7 +326,7 @@ function batStat(id){const k=skinOf(id),swt=SWT/(1+k.spd),om=(TH1-TH0)/swt;retur
 const sum=a=>a.reduce((x,y)=>x+(y||0),0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
-const pv=pow=>280+pow*400;
+const pv=pow=>300+pow*240;
 
 let mode=null,g=null,set=null,diff='중',side='away',me='away',stage='menu',play=null,acc=0,last=performance.now();
 let skins={away:'wood',home:'wood'},mySkin='wood',hands={away:'R',home:'R'},fAnim=null,rd={bat:0,pit:0},rdKey=-1,rdFirst=0,rdAuto=0,paused=false,pauseAt=0,pauseTs=0,resultLeft=0,charging=null,cpuCharge=null,cpuWait=0,started=0,pending=null,lastPid='',view=0;
@@ -359,7 +359,7 @@ function step(pl){
     if(ns>=SMAX){
       if(p.type==='v'){b.vis=1;b.x=HOME.x;b.y=CATCH_Y;}
       if(pl.swingT!=null)end(pl,{t:'SW',ms:missErr(pl)});
-      else end(pl,{t:(p.type==='v'||pl.zone)?'S':'B'});
+      else end(pl,{t:(p.type!=='v'&&pl.zone)?'S':'B'});
     }
   }else if(pl.ph==='hit')moveBall(pl);
 }
@@ -374,7 +374,7 @@ function hit(pl,d){
   else if(sp>=FLY){const v0=clamp(1.9+(sp-FLY)/300,1.9,3.4),vz=v0*ARC;pl.air={vz,t:0,foul:0};b.vx*=0.61/ARC;b.vy*=0.61/ARC;}
 }
 const FLY=1150,FENCE_H=0.27,ARC=1.6,GA=5,SHIFT=14,QW=40,PULL=18,DEG_MS=0.75;
-const KX=0.92,VIN=0.5;
+const KX=0.92,VIN=0.6;
 const nearF=(a,inf)=>{let bi=0,bd=9;FIELDERS.forEach((f,i)=>{if(inf&&i>3)return;const d=Math.abs(f.a-a);if(d<bd){bd=d;bi=i;}});return bi;};
 function zoneOf(dist,ang){if(dist<260)return{t:'OUT',f:'내야 땅볼',fi:nearF(ang,1)};if(dist>=400&&Math.abs(ang)>=28*R)return{t:'3B',f:''};if(dist>=490)return{t:'2B',f:''};return{t:'1B',f:''};}
 function setupTiming(pl){
@@ -511,7 +511,7 @@ function persp(bt){return mode==='local'?'both':(bt===me?'bat':'field');}
 /* ---------- 진행 ---------- */
 let aimSel=0;
 function setAim(a){aimSel=a;for(const b of $('aim').querySelectorAll('button'))b.classList.toggle('on',+b.dataset.aim===a);}
-const kmh=pw=>Math.round(80+80*clamp(((pw||0)-0.05)/0.95,0,1));
+const kmh=pw=>Math.round(100+60*clamp(((pw||0)-0.05)/0.95,0,1));
 function throwPitch(type,pow,aim){
   const p={id:Math.random().toString(36).slice(2,9),type,pow:Math.round(clamp(pow,0.05,1)*100)/100,dev:Math.round((Math.random()*2-1)*100)/100,aim:aim==null?aimSel:aim,hand:hands[batTeam()]||'R',seq:g.seq};
   tone(220,0.06,'triangle',0.06,120);
@@ -537,7 +537,8 @@ function afterResult(){
   const K=g.last.includes('삼진'),Wk=g.last.startsWith('볼넷');
   const H={B:Wk?['볼넷','ball','1루로 걸어 나가요']:['볼','ball',''],S:K?['삼진 아웃!','out','']:['스트라이크','strike',''],SW:K?['삼진 아웃!','out','헛스윙']:['스트라이크','strike','헛스윙'],F:['파울','foul',''],OUT:['아웃','out',''],'1B':['안타!','hit',''],'2B':['2루타!','hit',''],'3B':['3루타!','hit',''],HR:['홈런!!','hr','']}[r.t]||[g.last,'',''];
   let big=H[0];const det=[r.f||H[2]];
-  if(r.pt==='v'&&(r.t==='S'||r.t==='SW')&&!K){big='사라지는 마구!';det.push('스트라이크');}
+  if(r.pt==='v'&&r.t==='SW'&&!K){big='사라지는 마구!';det.push('헛스윙 스트라이크');}
+  if(r.pt==='v'&&r.t==='B'&&!Wk){big='사라지는 마구!';det.push('볼');}
   if(r.runs)det.push(`${r.runs}점 득점`);if(r.wo)det.push('끝내기!');
   const sub2=[PT[r.pt]?`${PT[r.pt]} · ${kmh(r.pw)}km/h`:'',timingTxt(r.ms)].filter(Boolean).join(' · ');
   const CALL={B:Wk?'BALL FOUR!':'BALL',S:K?'STRIKE OUT!':'STRIKE!',SW:K?'STRIKE OUT!':'STRIKE!',F:'FOUL!',OUT:'OUT!','1B':'안타!','2B':'2루타!','3B':'3루타!',HR:'HOME RUN!!'}[r.t];
