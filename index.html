@@ -303,7 +303,7 @@ select,#codeIn{border:1px solid var(--line);background:var(--panel);border-radiu
 const $=i=>document.getElementById(i);
 const cv=$('cv'),R=Math.PI/180;
 const HOME={x:400,y:640},PLATE_Y=640,BY0=452,TRAVEL=PLATE_Y-BY0,CATCH_Y=704,SMAX=(CATCH_Y-BY0)/TRAVEL;
-const PIV={x:352,y:641},BL=70,BR=6,TH0=1.75,TH1=-1.4,SWT=0.15,OM=(TH1-TH0)/SWT,TIDEAL=TH0/Math.abs(OM);
+const PIV={x:352,y:641},BL=70,BR=6,TH0=1.75,TH1=-1.4,SWT=0.12,OM=(TH1-TH0)/SWT,TIDEAL=TH0/Math.abs(OM);
 const DT=1/240,FENCE=540,FOUL=45*R,C0=140,C1=1.75,LEVER_MS=1000,FR=15;
 const PT={st:'직구',l:'3루 쪽 휘는 공',r:'1루 쪽 휘는 공',v:'사라지는 마구',u:'떠오르는 마구'};
 const PKEYS={a:'st',s:'r',d:'l',f:'v',g:'u'};
@@ -347,6 +347,7 @@ function step(pl){
     b.vx=(nx-b.x)/DT;b.vy=(ny-b.y)/DT;b.x=nx;b.y=ny;pl.s=ns;
     if(p.type==='u'){b.z=(ns>0.6&&ns<0.86)?Math.sin(Math.PI*(ns-0.6)/0.26):0;pl.lift=(ns>0.5&&ns<0.92)?1:0;}
     if(p.type==='v'){pl.trap=ns>0.45?1:0;if(ns>0.76)b.vis=0;}
+    if(pl.tFront==null&&ny>=636)pl.tFront=t;
     if(pl.tArr==null&&ns>=1){pl.tArr=t;pl.xArr=b.x;pl.zone=Math.abs(b.x-HOME.x)<=20;}
     const u=pl.swingT==null?-1:t-pl.swingT;
     if(u>=0&&u<=pl.bat.swt&&b.vis&&b.z<0.05&&!(p.type==='v'&&ns>0.58)){
@@ -358,8 +359,9 @@ function step(pl){
     }
     if(ns>=SMAX){
       if(p.type==='v'){b.vis=1;b.x=HOME.x;b.y=CATCH_Y;}
-      if(pl.swingT!=null)end(pl,{t:'SW',ms:missErr(pl)});
-      else end(pl,{t:(p.type!=='v'&&pl.zone)?'S':'B'});
+      const tf=pl.tFront!=null?pl.tFront:t,swung=pl.swingT!=null&&pl.swingT+pl.bat.tid<=tf;
+      if(swung)end(pl,{t:'SW',ms:missErr(pl)});
+      else end(pl,{t:(p.type!=='v'&&pl.zone)?'S':'B',ck:pl.swingT!=null?1:0});
     }
   }else if(pl.ph==='hit')moveBall(pl);
 }
@@ -374,7 +376,7 @@ function hit(pl,d){
   else if(sp>=FLY){const v0=clamp(1.9+(sp-FLY)/300,1.9,3.4),vz=v0*ARC;pl.air={vz,t:0,foul:0};b.vx*=0.61/ARC;b.vy*=0.61/ARC;}
 }
 const FLY=1150,FENCE_H=0.27,ARC=1.6,GA=5,SHIFT=14,QW=40,PULL=18,DEG_MS=0.75;
-const KX=0.92,VIN=0.6;
+const KX=0.74,VIN=0.6;
 const nearF=(a,inf)=>{let bi=0,bd=9;FIELDERS.forEach((f,i)=>{if(inf&&i>3)return;const d=Math.abs(f.a-a);if(d<bd){bd=d;bi=i;}});return bi;};
 function zoneOf(dist,ang){if(dist<260)return{t:'OUT',f:'내야 땅볼',fi:nearF(ang,1)};if(dist>=400&&Math.abs(ang)>=28*R)return{t:'3B',f:''};if(dist>=490)return{t:'2B',f:''};return{t:'1B',f:''};}
 function setupTiming(pl){
@@ -445,7 +447,7 @@ function applyResult(g,res,pt,pw){
     if(g.top){if(g.inning>=N&&Hm>A)g.over=1;else{g.top=false;while(g.score.home.length<g.inning)g.score.home.push(0);}}
     else{if(g.inning>=N&&Hm!==A)g.over=1;else if(g.inning>=N+3)g.over=1;else{g.inning++;g.top=true;while(g.score.away.length<g.inning)g.score.away.push(0);}}
   }
-  g.seq++;g.fresh=0;g.last=txt;g.res={t:res.t,f:res.f||'',fi:Number.isInteger(res.fi)?res.fi:null,runs,mv,wo:!g.top&&g.over&&txt.includes('끝내기')?1:0,ms:res.ms==null?null:Math.round(res.ms),pt,pw,bt};
+  g.seq++;g.fresh=0;g.last=txt;g.res={t:res.t,f:res.f||'',fi:Number.isInteger(res.fi)?res.fi:null,runs,mv,wo:!g.top&&g.over&&txt.includes('끝내기')?1:0,ms:res.ms==null?null:Math.round(res.ms),pt,pw,bt,ck:res.ck?1:0};
   return txt;
 }
 
@@ -539,7 +541,7 @@ function afterResult(){
   let big=H[0];const det=[r.f||H[2]];
   if(r.pt==='v'&&r.t==='SW'&&!K){big='사라지는 마구!';det.push('헛스윙 스트라이크');}
   if(r.pt==='v'&&r.t==='B'&&!Wk){big='사라지는 마구!';det.push('볼');}
-  if(r.runs)det.push(`${r.runs}점 득점`);if(r.wo)det.push('끝내기!');
+  if(r.ck)det.push('배트가 늦게 나와 노스윙');if(r.runs)det.push(`${r.runs}점 득점`);if(r.wo)det.push('끝내기!');
   const sub2=[PT[r.pt]?`${PT[r.pt]} · ${kmh(r.pw)}km/h`:'',timingTxt(r.ms)].filter(Boolean).join(' · ');
   const CALL={B:Wk?'BALL FOUR!':'BALL',S:K?'STRIKE OUT!':'STRIKE!',SW:K?'STRIKE OUT!':'STRIKE!',F:'FOUL!',OUT:'OUT!','1B':'안타!','2B':'2루타!','3B':'3루타!',HR:'HOME RUN!!'}[r.t];
   call(CALL||big,K?'out':H[1]);
